@@ -1,0 +1,19 @@
+{
+  "name": "ev-charge-india",
+  "version": "1.0.0",
+  "description": "Full-stack EV Charging Station booking platform for India",
+  "scripts": {
+    "start": "node backend/server.js",
+    "dev": "nodemon backend/server.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "express": "^4.18.2",
+    "jsonwebtoken": "^9.0.2",
+    "nedb-promises": "^6.2.3"
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.2"
+  }
+}

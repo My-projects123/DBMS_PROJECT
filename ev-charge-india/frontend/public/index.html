@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>⚡ EV Charge India - Smart EV Charging Stations</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * { font-family: 'Poppins', sans-serif; }
+        @keyframes fadeInUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes slideInRight { from { opacity: 0; transform: translateX(30px); } to { opacity: 1; transform: translateX(0); } }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        .fade-in-up { animation: fadeInUp 0.6s ease-out; }
+        .slide-in-right { animation: slideInRight 0.5s ease-out; }
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb { background: #c7c7c7; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #a3a3a3; }
+        .dashboard-card { background: white; border-radius: 16px; padding: 20px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); transition: all 0.3s ease; }
+        .dashboard-card:hover { transform: translateY(-4px); box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1); }
+        .station-card { background: white; border-radius: 20px; overflow: hidden; border: 1px solid #e5e7eb; transition: all 0.3s ease; }
+        .station-card:hover { border-color: #f97316; box-shadow: 0 20px 25px -5px rgba(249,115,22,0.1); }
+        .status-badge { padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 500; }
+        .status-available { background: #dcfce7; color: #166534; }
+        .status-occupied { background: #fee2e2; color: #991b1b; }
+        .spinner { border: 3px solid #f3f3f3; border-top: 3px solid #f97316; border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; }
+        .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; opacity: 0; visibility: hidden; transition: all 0.3s ease; z-index: 1000; backdrop-filter: blur(5px); }
+        .modal-overlay.show { opacity: 1; visibility: visible; }
+        .modal-content { background: white; border-radius: 24px; max-width: 500px; width: 90%; max-height: 90vh; overflow-y: auto; transform: scale(0.7); transition: transform 0.3s ease; }
+        .modal-overlay.show .modal-content { transform: scale(1); }
+        .login-container { min-height: 100vh; background: linear-gradient(135deg, #667eea 0%, #f97316 100%); }
+        .login-card { background: rgba(255,255,255,0.95); backdrop-filter: blur(10px); border-radius: 30px; padding: 40px; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.25); }
+        .india-flag { background: linear-gradient(90deg, #ff9933 0%, #ffffff 50%, #138808 100%); height: 4px; width: 100%; }
+        .city-badge { background: #f3f4f6; padding: 4px 12px; border-radius: 20px; font-size: 12px; color: #4b5563; }
+        .city-badge i { color: #f97316; }
+        .toast { position: fixed; bottom: 20px; right: 20px; background: white; border-radius: 12px; padding: 16px 24px; box-shadow: 0 10px 40px rgba(0,0,0,0.1); transform: translateX(400px); transition: transform 0.3s ease; z-index: 2000; border-left: 4px solid #f97316; }
+        .toast.show { transform: translateX(0); }
+        .progress-bar { height: 8px; background: #e5e7eb; border-radius: 4px; overflow: hidden; }
+        .progress-fill { height: 100%; background: linear-gradient(90deg, #f97316, #ea580c); transition: width 0.5s ease; }
+        .loading-overlay { position: fixed; inset: 0; background: white; display: flex; align-items: center; justify-content: center; z-index: 9999; transition: opacity 0.3s; }
+    </style>
+</head>
+<body>
+
+<!-- Loading Overlay -->
+<div class="loading-overlay" id="loadingOverlay">
+    <div class="text-center">
+        <div class="spinner mx-auto mb-4"></div>
+        <p class="text-gray-500">Loading EV Charge India...</p>
+    </div>
+</div>
+
+<!-- Login / Register Page -->
+<div id="loginPage" class="login-container flex items-center justify-center p-4 hidden">
+    <div class="login-card w-full max-w-md fade-in-up">
+        <div class="india-flag mb-6"></div>
+        <div class="text-center mb-8">
+            <div class="inline-block bg-orange-100 p-4 rounded-full mb-4">
+                <i class="fas fa-bolt text-orange-600 text-4xl"></i>
+            </div>
+            <h2 class="text-3xl font-bold text-gray-800">EV Charge India</h2>
+            <p class="text-gray-500 mt-2">India's Smart EV Charging Network</p>
+        </div>
+
+        <!-- Login Form -->
+        <div id="loginForm">
+            <form onsubmit="handleLogin(event)" class="space-y-6">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2"><i class="fas fa-mobile-alt mr-2 text-orange-500"></i>Mobile Number</label>
+                    <div class="flex">
+                        <span class="inline-flex items-center px-3 bg-gray-100 border border-r-0 border-gray-300 rounded-l-lg text-gray-500">+91</span>
+                        <input type="tel" id="loginMobile" required class="flex-1 px-4 py-3 border border-gray-300 rounded-r-lg focus:outline-none focus:border-orange-500" placeholder="9876543210" value="9876543210">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2"><i class="fas fa-lock mr-2 text-orange-500"></i>Password</label>
+                    <input type="password" id="loginPassword" required class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:border-orange-500" placeholder="••••••••" value="password123">
+                </div>
+                <button type="submit" id="loginBtn" class="w-full bg-orange-600 hover:bg-orange-700 text-white font-semibold py-3 px-4 rounded-lg transition duration-200 flex items-center justify-center gap-2">
+                    <i class="fas fa-sign-in-alt"></i>Login to Dashboard
+                </button>
+                <div class="relative">
+                    <div class="absolute inset-0 flex items-center"><div class="w-full border-t border-gray-300"></div></div>
+                    <div class="relative flex justify-center text-sm"><span class="px-2 bg-white text-gray-500">New to EV Charge India?</span></div>
+                </div>
+                <button type="button" onclick="showRegisterForm()" class="w-full border-2 border-orange-600 text-orange-600 font-semibold py-3 px-4 rounded-lg hover:bg-orange-50 transition">Create New Account</button>
+                <div class="bg-blue-50 rounded-lg p-3 text-sm text-blue-700"><i class="fas fa-info-circle mr-2"></i>Demo: Mobile: 9876543210, Password: password123</div>
+            </form>
+        </div>
+
+        <!-- Register Form -->
+        <div id="registerForm" class="hidden">
+            <form onsubmit="handleRegister(event)" class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2"><i class="fas fa-user mr-2 text-orange-500"></i>Full Name</label>
+                    <input type="text" id="regName" required class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:border-orange-500" placeholder="Rahul Sharma">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2"><i class="fas fa-mobile-alt mr-2 text-orange-500"></i>Mobile Number</label>
+                    <div class="flex">
+                        <span class="inline-flex items-center px-3 bg-gray-100 border border-r-0 border-gray-300 rounded-l-lg text-gray-500">+91</span>
+                        <input type="tel" id="regMobile" required class="flex-1 px-4 py-3 border border-gray-300 rounded-r-lg focus:outline-none focus:border-orange-500" placeholder="9876543210">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2"><i class="fas fa-city mr-2 text-orange-500"></i>City</label>
+                    <select id="regCity" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:border-orange-500">
+                        <option value="Mumbai">Mumbai</option>
+                        <option value="Delhi NCR">Delhi NCR</option>
+                        <option value="Bengaluru">Bengaluru</option>
+                        <option value="Pune">Pune</option>
+                        <option value="Chennai">Chennai</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2"><i class="fas fa-lock mr-2 text-orange-500"></i>Password</label>
+                    <input type="password" id="regPassword" required class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:border-orange-500" placeholder="••••••••">
+                </div>
+                <button type="submit" class="w-full bg-orange-600 hover:bg-orange-700 text-white font-semibold py-3 px-4 rounded-lg transition">Create Account</button>
+                <button type="button" onclick="showLoginForm()" class="w-full border border-gray-300 text-gray-600 py-3 rounded-lg hover:bg-gray-50 transition">← Back to Login</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Main App -->
+<div id="mainApp" class="hidden bg-gray-50 min-h-screen">
+    <nav class="bg-white shadow-lg sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-4">
+            <div class="flex justify-between items-center h-16">
+                <div class="flex items-center space-x-3">
+                    <div class="bg-gradient-to-r from-orange-500 to-orange-600 p-2 rounded-lg"><i class="fas fa-bolt text-white text-xl"></i></div>
+                    <span class="font-bold text-xl text-gray-800">EV<span class="text-orange-600">Charge</span> India</span>
+                    <div class="city-badge hidden md:flex items-center"><i class="fas fa-map-marker-alt mr-1"></i><span id="currentCity">Mumbai</span></div>
+                </div>
+                <div class="hidden md:flex items-center space-x-1">
+                    <button onclick="showDashboard()" class="px-4 py-2 text-gray-600 hover:text-orange-600 transition rounded-lg" id="navDashboard"><i class="fas fa-home mr-2"></i>Dashboard</button>
+                    <button onclick="showStations()" class="px-4 py-2 text-gray-600 hover:text-orange-600 transition rounded-lg" id="navStations"><i class="fas fa-charging-station mr-2"></i>Stations</button>
+                    <button onclick="showBookings()" class="px-4 py-2 text-gray-600 hover:text-orange-600 transition rounded-lg" id="navBookings"><i class="fas fa-calendar-check mr-2"></i>My Bookings</button>
+                    <button onclick="showAnalytics()" class="px-4 py-2 text-gray-600 hover:text-orange-600 transition rounded-lg" id="navAnalytics"><i class="fas fa-chart-line mr-2"></i>Analytics</button>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <!-- Mobile nav toggle -->
+                    <button class="md:hidden" onclick="toggleMobileNav()"><i class="fas fa-bars text-gray-600 text-xl"></i></button>
+                    <div class="flex items-center space-x-3 cursor-pointer" onclick="handleLogout()">
+                        <div class="text-right hidden md:block">
+                            <div class="text-sm font-semibold" id="userName">Rahul Sharma</div>
+                            <div class="text-xs text-gray-500 hover:text-red-500 transition">Logout</div>
+                        </div>
+                        <div class="w-10 h-10 bg-gradient-to-r from-orange-500 to-orange-600 rounded-full flex items-center justify-center text-white font-bold" id="userAvatar">RS</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!-- Mobile Nav -->
+        <div id="mobileNav" class="hidden md:hidden border-t border-gray-100 py-2 px-4 space-y-1">
+            <button onclick="showDashboard();toggleMobileNav()" class="w-full text-left px-4 py-2 text-gray-600 hover:bg-orange-50 hover:text-orange-600 rounded-lg"><i class="fas fa-home mr-2"></i>Dashboard</button>
+            <button onclick="showStations();toggleMobileNav()" class="w-full text-left px-4 py-2 text-gray-600 hover:bg-orange-50 hover:text-orange-600 rounded-lg"><i class="fas fa-charging-station mr-2"></i>Stations</button>
+            <button onclick="showBookings();toggleMobileNav()" class="w-full text-left px-4 py-2 text-gray-600 hover:bg-orange-50 hover:text-orange-600 rounded-lg"><i class="fas fa-calendar-check mr-2"></i>My Bookings</button>
+            <button onclick="showAnalytics();toggleMobileNav()" class="w-full text-left px-4 py-2 text-gray-600 hover:bg-orange-50 hover:text-orange-600 rounded-lg"><i class="fas fa-chart-line mr-2"></i>Analytics</button>
+        </div>
+    </nav>
+
+    <div class="max-w-7xl mx-auto px-4 py-8"><div id="contentArea"></div></div>
+
+    <footer class="bg-white border-t border-gray-200 mt-12">
+        <div class="max-w-7xl mx-auto px-4 py-8">
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-8">
+                <div>
+                    <div class="flex items-center space-x-2 mb-4"><i class="fas fa-bolt text-orange-600 text-xl"></i><span class="font-bold text-gray-800">EVCharge India</span></div>
+                    <p class="text-gray-500 text-sm">India's fastest growing EV charging network with smart predictions.</p>
+                    <div class="flex space-x-3 mt-4">
+                        <a href="#" class="text-gray-400 hover:text-orange-600"><i class="fab fa-facebook-f"></i></a>
+                        <a href="#" class="text-gray-400 hover:text-orange-600"><i class="fab fa-twitter"></i></a>
+                        <a href="#" class="text-gray-400 hover:text-orange-600"><i class="fab fa-instagram"></i></a>
+                        <a href="#" class="text-gray-400 hover:text-orange-600"><i class="fab fa-linkedin-in"></i></a>
+                    </div>
+                </div>
+                <div><h5 class="font-semibold mb-4">Quick Links</h5><ul class="space-y-2 text-sm text-gray-500"><li><a href="#" class="hover:text-orange-600">About Us</a></li><li><a href="#" class="hover:text-orange-600">How It Works</a></li><li><a href="#" class="hover:text-orange-600">Pricing</a></li><li><a href="#" class="hover:text-orange-600">FAQs</a></li></ul></div>
+                <div><h5 class="font-semibold mb-4">Our Cities</h5><ul class="space-y-2 text-sm text-gray-500"><li><a href="#" class="hover:text-orange-600">Mumbai</a></li><li><a href="#" class="hover:text-orange-600">Delhi NCR</a></li><li><a href="#" class="hover:text-orange-600">Bengaluru</a></li><li><a href="#" class="hover:text-orange-600">Pune</a></li><li><a href="#" class="hover:text-orange-600">Chennai</a></li></ul></div>
+                <div><h5 class="font-semibold mb-4">Download App</h5><div class="space-y-2"><button class="w-full bg-gray-900 hover:bg-gray-800 text-white px-4 py-2 rounded-lg text-sm flex items-center justify-center gap-2"><i class="fab fa-apple"></i>App Store</button><button class="w-full bg-gray-900 hover:bg-gray-800 text-white px-4 py-2 rounded-lg text-sm flex items-center justify-center gap-2"><i class="fab fa-google-play"></i>Google Play</button></div></div>
+            </div>
+            <div class="border-t border-gray-200 mt-8 pt-8 text-center text-sm text-gray-500"><p>© 2024 EVCharge India. All rights reserved. Made with <i class="fas fa-heart text-red-500"></i> for Indian EV Drivers</p></div>
+        </div>
+    </footer>
+</div>
+
+<!-- Booking Modal -->
+<div class="modal-overlay" id="bookingModal">
+    <div class="modal-content p-6">
+        <div class="flex justify-between items-center mb-4">
+            <h3 class="text-xl font-bold flex items-center gap-2"><i class="fas fa-calendar-plus text-orange-600"></i>Book Charging Slot</h3>
+            <button onclick="closeModal('bookingModal')" class="text-gray-400 hover:text-gray-600 text-xl"><i class="fas fa-times"></i></button>
+        </div>
+        <div id="bookingDetails" class="mb-6 p-4 bg-orange-50 rounded-lg"></div>
+        <form onsubmit="confirmBooking(event)">
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Start Time</label>
+                    <input type="datetime-local" id="startTime" class="w-full border border-gray-200 rounded-lg p-3" required>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Duration (minutes)</label>
+                    <select id="duration" class="w-full border border-gray-200 rounded-lg p-3" required onchange="calculatePrice()">
+                        <option value="30">30 minutes</option>
+                        <option value="60">1 hour</option>
+                        <option value="90">1.5 hours</option>
+                        <option value="120">2 hours</option>
+                        <option value="180">3 hours</option>
+                    </select>
+                </div>
+                <div class="bg-orange-50 p-4 rounded-lg">
+                    <div class="flex justify-between mb-2"><span>Base Price:</span><span>₹50.00</span></div>
+                    <div class="flex justify-between mb-2" id="durationPrice"><span>Duration (30 min):</span><span>₹30.00</span></div>
+                    <div class="flex justify-between mb-2"><span>Service Fee:</span><span>₹20.00</span></div>
+                    <div class="border-t border-orange-200 my-2 pt-2 flex justify-between font-bold"><span>Total:</span><span id="totalPrice">₹100.00</span></div>
+                </div>
+                <div class="flex gap-3">
+                    <button type="submit" id="confirmBookingBtn" class="flex-1 bg-orange-600 hover:bg-orange-700 text-white py-3 rounded-lg transition font-medium">Confirm Booking</button>
+                    <button type="button" onclick="closeModal('bookingModal')" class="flex-1 border border-gray-300 hover:bg-gray-50 py-3 rounded-lg transition">Cancel</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast">
+    <div class="flex items-center gap-3">
+        <div id="toastIcon"><i class="fas fa-check-circle text-green-500 text-xl"></i></div>
+        <div>
+            <div id="toastTitle" class="font-semibold">Success</div>
+            <div id="toastMessage" class="text-sm text-gray-600">Action completed</div>
+        </div>
+    </div>
+</div>
+
+<script>
+// ==================== STATE ====================
+const API = 'http://localhost:3000/api';
+let token = localStorage.getItem('ev_token');
+let currentUser = JSON.parse(localStorage.getItem('ev_user') || 'null');
+let stationsData = [];
+let currentBookingSlot = null;
+let activeSection = 'dashboard';
+let usageChart = null, timeChart = null;
+
+// ==================== INIT ====================
+window.addEventListener('DOMContentLoaded', async () => {
+    setTimeout(() => {
+        document.getElementById('loadingOverlay').style.opacity = '0';
+        setTimeout(() => document.getElementById('loadingOverlay').style.display = 'none', 300);
+        if (token && currentUser) {
+            enterApp();
+        } else {
+            document.getElementById('loginPage').classList.remove('hidden');
+        }
+    }, 800);
+});
+
+function enterApp() {
+    document.getElementById('loginPage').classList.add('hidden');
+    document.getElementById('mainApp').classList.remove('hidden');
+    document.getElementById('userName').textContent = currentUser.name;
+    document.getElementById('currentCity').textContent = currentUser.city;
+    document.getElementById('userAvatar').textContent = currentUser.name.split(' ').map(n=>n[0]).join('').slice(0,2).toUpperCase();
+    showDashboard();
+}
+
+// ==================== AUTH ====================
+async function handleLogin(e) {
+    e.preventDefault();
+    const btn = document.getElementById('loginBtn');
+    btn.innerHTML = '<div class="spinner mx-auto" style="width:20px;height:20px;border-width:2px"></div>';
+    btn.disabled = true;
+    try {
+        const res = await fetch(`${API}/auth/login`, {
+            method: 'POST', headers: {'Content-Type':'application/json'},
+            body: JSON.stringify({ mobile: document.getElementById('loginMobile').value, password: document.getElementById('loginPassword').value })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Login failed');
+        token = data.token;
+        currentUser = data.user;
+        localStorage.setItem('ev_token', token);
+        localStorage.setItem('ev_user', JSON.stringify(currentUser));
+        enterApp();
+        showToast('Welcome back!', `Hello, ${currentUser.name}! 👋`, 'success');
+    } catch (err) {
+        showToast('Login Failed', err.message, 'error');
+    } finally {
+        btn.innerHTML = '<i class="fas fa-sign-in-alt"></i> Login to Dashboard';
+        btn.disabled = false;
+    }
+}
+
+async function handleRegister(e) {
+    e.preventDefault();
+    try {
+        const res = await fetch(`${API}/auth/register`, {
+            method: 'POST', headers: {'Content-Type':'application/json'},
+            body: JSON.stringify({
+                name: document.getElementById('regName').value,
+                mobile: document.getElementById('regMobile').value,
+                city: document.getElementById('regCity').value,
+                password: document.getElementById('regPassword').value
+            })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Registration failed');
+        token = data.token;
+        currentUser = data.user;
+        localStorage.setItem('ev_token', token);
+        localStorage.setItem('ev_user', JSON.stringify(currentUser));
+        enterApp();
+        showToast('Account Created!', `Welcome, ${currentUser.name}! 🎉`, 'success');
+    } catch (err) {
+        showToast('Error', err.message, 'error');
+    }
+}
+
+function handleLogout() {
+    if (!confirm('Are you sure you want to logout?')) return;
+    localStorage.removeItem('ev_token');
+    localStorage.removeItem('ev_user');
+    token = null; currentUser = null;
+    document.getElementById('mainApp').classList.add('hidden');
+    document.getElementById('loginPage').classList.remove('hidden');
+    showLoginForm();
+    showToast('Logged Out', 'See you soon! 👋', 'info');
+}
+
+function showRegisterForm() { document.getElementById('loginForm').classList.add('hidden'); document.getElementById('registerForm').classList.remove('hidden'); }
+function showLoginForm() { document.getElementById('registerForm').classList.add('hidden'); document.getElementById('loginForm').classList.remove('hidden'); }
+
+// ==================== API HELPERS ====================
+async function apiFetch(endpoint, options = {}) {
+    const res = await fetch(`${API}${endpoint}`, {
+        ...options,
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}`, ...(options.headers || {}) }
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'API error');
+    return data;
+}
+
+// ==================== DASHBOARD ====================
+async function showDashboard() {
+    activeSection = 'dashboard';
+    updateNavActive();
+    document.getElementById('contentArea').innerHTML = `<div class="flex items-center justify-center py-20"><div class="spinner"></div></div>`;
+    try {
+        stationsData = await apiFetch('/stations');
+        const bookings = await apiFetch('/bookings');
+        const upcoming = bookings.filter(b => b.status === 'upcoming');
+        const totalAvailable = stationsData.reduce((a, s) => a + s.slots.filter(sl => !sl.occupied).length, 0);
+        const nearbyStations = stationsData.filter(s => s.city === currentUser.city).slice(0, 3);
+
+        document.getElementById('contentArea').innerHTML = `
+            <div class="fade-in-up">
+                <div class="bg-gradient-to-r from-orange-500 to-orange-600 rounded-2xl p-6 mb-8 text-white">
+                    <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                        <div><h2 class="text-2xl font-bold mb-2">Welcome back, ${currentUser.name}! 👋</h2><p class="text-orange-100">Here's what's happening with your EV charging today.</p></div>
+                        <div class="bg-white/20 p-3 rounded-lg flex items-center gap-2"><i class="fas fa-map-marker-alt"></i><span>${currentUser.city}</span></div>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6 mb-8">
+                    <div class="dashboard-card"><div class="flex justify-between items-start"><div><p class="text-gray-500 text-xs md:text-sm">Nearby Stations</p><h3 class="text-2xl md:text-3xl font-bold mt-1">${stationsData.length}</h3><p class="text-green-500 text-xs mt-2">+2 this week</p></div><div class="bg-orange-100 p-2 md:p-3 rounded-lg"><i class="fas fa-charging-station text-orange-600 text-xl md:text-2xl"></i></div></div></div>
+                    <div class="dashboard-card"><div class="flex justify-between items-start"><div><p class="text-gray-500 text-xs md:text-sm">Available Slots</p><h3 class="text-2xl md:text-3xl font-bold mt-1">${totalAvailable}</h3><p class="text-green-500 text-xs mt-2">Across all cities</p></div><div class="bg-green-100 p-2 md:p-3 rounded-lg"><i class="fas fa-check-circle text-green-600 text-xl md:text-2xl"></i></div></div></div>
+                    <div class="dashboard-card"><div class="flex justify-between items-start"><div><p class="text-gray-500 text-xs md:text-sm">Active Bookings</p><h3 class="text-2xl md:text-3xl font-bold mt-1">${upcoming.length}</h3><p class="text-orange-500 text-xs mt-2">upcoming</p></div><div class="bg-blue-100 p-2 md:p-3 rounded-lg"><i class="fas fa-calendar-check text-blue-600 text-xl md:text-2xl"></i></div></div></div>
+                    <div class="dashboard-card"><div class="flex justify-between items-start"><div><p class="text-gray-500 text-xs md:text-sm">Total Sessions</p><h3 class="text-2xl md:text-3xl font-bold mt-1">${bookings.length}</h3><p class="text-green-500 text-xs mt-2">all time</p></div><div class="bg-purple-100 p-2 md:p-3 rounded-lg"><i class="fas fa-history text-purple-600 text-xl md:text-2xl"></i></div></div></div>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+                    <div class="dashboard-card"><h3 class="font-semibold text-lg mb-4">Quick Actions</h3><div class="grid grid-cols-2 gap-3">
+                        <button onclick="showStations()" class="p-4 bg-orange-50 rounded-xl hover:bg-orange-100 transition text-center"><i class="fas fa-search text-orange-600 text-2xl mb-2 block"></i><p class="font-medium text-sm">Find Station</p></button>
+                        <button onclick="showBookings()" class="p-4 bg-blue-50 rounded-xl hover:bg-blue-100 transition text-center"><i class="fas fa-calendar text-blue-600 text-2xl mb-2 block"></i><p class="font-medium text-sm">My Bookings</p></button>
+                        <button onclick="showAnalytics()" class="p-4 bg-green-50 rounded-xl hover:bg-green-100 transition text-center"><i class="fas fa-chart-line text-green-600 text-2xl mb-2 block"></i><p class="font-medium text-sm">Analytics</p></button>
+                        <button onclick="showToast('Quick Charge','Finding nearest available slot...','info')" class="p-4 bg-purple-50 rounded-xl hover:bg-purple-100 transition text-center"><i class="fas fa-bolt text-purple-600 text-2xl mb-2 block"></i><p class="font-medium text-sm">Quick Charge</p></button>
+                    </div></div>
+                    <div class="dashboard-card"><h3 class="font-semibold text-lg mb-4">Recent Activity</h3>
+                        ${bookings.length === 0 ? '<p class="text-gray-400 text-center py-8">No bookings yet. <a class="text-orange-600 cursor-pointer" onclick="showStations()">Find a station →</a></p>' :
+                        '<div class="space-y-3">' + bookings.slice(0,4).map(b => `
+                            <div class="flex items-center gap-3 p-2 hover:bg-gray-50 rounded-lg">
+                                <div class="w-10 h-10 bg-${b.status==='completed'?'green':'orange'}-100 rounded-full flex items-center justify-center flex-shrink-0">
+                                    <i class="fas fa-${b.status==='completed'?'check':'clock'} text-${b.status==='completed'?'green':'orange'}-600"></i>
+                                </div>
+                                <div class="flex-1 min-w-0"><p class="text-sm font-medium truncate">${b.stationName} - Slot ${b.slotNumber}</p><p class="text-xs text-gray-500">${b.date} • ${b.startTime}</p></div>
+                                <span class="text-sm font-semibold text-gray-700">₹${b.amount}</span>
+                            </div>`).join('') + '</div>'}
+                    </div>
+                </div>
+                <div class="dashboard-card">
+                    <div class="flex justify-between items-center mb-4"><h3 class="font-semibold text-lg">Nearby Stations in ${currentUser.city}</h3><button onclick="showStations()" class="text-orange-600 text-sm hover:underline">View All →</button></div>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        ${nearbyStations.length === 0 ? '<p class="text-gray-400 col-span-3 text-center py-4">No stations found in your city.</p>' :
+                        nearbyStations.map(s => `
+                            <div class="border rounded-lg p-4 hover:border-orange-300 transition cursor-pointer" onclick="showStations()">
+                                <h4 class="font-semibold">${s.name}</h4>
+                                <p class="text-sm text-gray-500 mt-1">${s.area}</p>
+                                <div class="flex items-center gap-2 mt-2">
+                                    <span class="text-sm ${s.slots.filter(sl=>!sl.occupied).length>0?'text-green-600':'text-red-600'}">${s.slots.filter(sl=>!sl.occupied).length} slots free</span>
+                                    <span class="text-gray-400">•</span>
+                                    <span class="text-sm text-gray-600">${s.distance} km</span>
+                                </div>
+                            </div>`).join('')}
+                    </div>
+                </div>
+            </div>`;
+    } catch (err) {
+        showErrorState(err.message);
+    }
+}
+
+// ==================== STATIONS ====================
+async function showStations() {
+    activeSection = 'stations';
+    updateNavActive();
+    document.getElementById('contentArea').innerHTML = `<div class="flex items-center justify-center py-20"><div class="spinner"></div></div>`;
+    try {
+        stationsData = await apiFetch('/stations');
+        renderStationsPage(stationsData);
+    } catch (err) { showErrorState(err.message); }
+}
+
+function renderStationsPage(stations) {
+    document.getElementById('contentArea').innerHTML = `
+        <div class="fade-in-up">
+            <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">
+                <h2 class="text-2xl font-bold">Charging Stations</h2>
+                <div class="flex flex-wrap gap-2">
+                    <select id="cityFilter" onchange="filterStations()" class="border rounded-lg px-4 py-2 text-sm">
+                        <option value="all">All Cities</option>
+                        <option value="Mumbai">Mumbai</option>
+                        <option value="Delhi NCR">Delhi NCR</option>
+                        <option value="Bengaluru">Bengaluru</option>
+                        <option value="Pune">Pune</option>
+                        <option value="Chennai">Chennai</option>
+                    </select>
+                    <select id="typeFilter" onchange="filterStations()" class="border rounded-lg px-4 py-2 text-sm">
+                        <option value="all">All Types</option>
+                        <option value="Fast DC">Fast DC</option>
+                        <option value="Level 2">Level 2</option>
+                    </select>
+                    <button onclick="sortByDistance()" class="bg-orange-600 text-white px-4 py-2 rounded-lg text-sm"><i class="fas fa-sort-amount-down mr-1"></i>Sort by Distance</button>
+                </div>
+            </div>
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6" id="stationsGrid">
+                ${renderStationCards(stations)}
+            </div>
+        </div>`;
+}
+
+function renderStationCards(stations) {
+    if (stations.length === 0) return '<div class="col-span-2 text-center py-20 text-gray-400"><i class="fas fa-charging-station text-5xl mb-4 block"></i><p>No stations found</p></div>';
+    return stations.map(station => {
+        const available = station.slots.filter(s => !s.occupied).length;
+        return `<div class="station-card">
+            <div class="p-6 border-b">
+                <div class="flex justify-between items-start gap-4">
+                    <div><h3 class="text-xl font-bold">${station.name}</h3><p class="text-gray-500 text-sm mt-1"><i class="fas fa-map-pin text-red-400"></i> ${station.address}</p></div>
+                    <span class="status-badge ${available>0?'status-available':'status-occupied'} flex-shrink-0">${available}/${station.slots.length} Available</span>
+                </div>
+                <div class="flex flex-wrap gap-4 mt-4 text-sm text-gray-600">
+                    <div><i class="fas fa-star text-yellow-400 mr-1"></i>${station.rating} (${station.totalRatings})</div>
+                    <div><i class="fas fa-route text-blue-500 mr-1"></i>${station.distance} km</div>
+                    <div><i class="fas fa-rupee-sign text-green-500 mr-1"></i>₹${station.pricePerKwh}/kWh</div>
+                    <div><i class="far fa-clock mr-1"></i>${station.operatingHours}</div>
+                </div>
+                <div class="flex flex-wrap gap-2 mt-3">
+                    ${station.amenities.map(a=>`<span class="bg-gray-100 text-gray-600 text-xs px-2 py-1 rounded-full"><i class="fas fa-${a==='cafe'?'coffee':a==='wifi'?'wifi':a==='restrooms'?'toilet':a==='security'?'shield-alt':a==='shopping'?'shopping-bag':a==='food'?'utensils':a==='lounge'?'couch':'circle'} mr-1"></i>${a}</span>`).join('')}
+                </div>
+            </div>
+            <div class="p-6">
+                <div class="grid grid-cols-2 md:grid-cols-3 gap-3">
+                    ${station.slots.map(slot=>`
+                    <div class="p-3 rounded-lg border-2 ${slot.occupied?'border-red-200 bg-red-50':'border-green-200 bg-green-50 hover:border-green-400 cursor-pointer'}" ${!slot.occupied?`onclick="openBookingModal('${station._id}',${slot.id},'${slot.type}','${slot.power}')"`:''}">
+                        <div class="flex justify-between items-center">
+                            <span class="font-semibold text-sm ${slot.occupied?'text-red-700':'text-green-700'}">Slot ${slot.number}</span>
+                            <span class="text-xs px-2 py-0.5 rounded-full ${slot.type==='Fast DC'?'bg-purple-200 text-purple-700':'bg-gray-200 text-gray-700'}">${slot.power}</span>
+                        </div>
+                        <div class="mt-2 flex items-center gap-1 text-sm">
+                            <i class="fas fa-circle text-xs ${slot.occupied?'text-red-500':'text-green-500'}"></i>
+                            <span class="${slot.occupied?'text-red-600':'text-green-600'}">${slot.occupied?'Charging':'Available'}</span>
+                        </div>
+                        <div class="mt-2">
+                            <div class="flex justify-between text-xs text-gray-500 mb-1"><span>Battery</span><span>${slot.soc}%</span></div>
+                            <div class="w-full bg-gray-200 rounded-full h-1.5"><div class="h-1.5 rounded-full bg-${slot.soc>60?'green':slot.soc>30?'yellow':'red'}-500" style="width:${slot.soc}%"></div></div>
+                        </div>
+                        ${slot.occupied && slot.timeRemaining ? `<div class="mt-2 text-xs bg-red-100 text-red-700 p-1 rounded text-center"><i class="far fa-clock mr-1"></i>${slot.timeRemaining} min left</div>` : ''}
+                        ${!slot.occupied ? `<button class="mt-3 w-full bg-green-600 hover:bg-green-700 text-white text-xs py-2 rounded-lg transition"><i class="fas fa-bolt mr-1"></i>Book Now</button>` : ''}
+                    </div>`).join('')}
+                </div>
+            </div>
+        </div>`;
+    }).join('');
+}
+
+async function filterStations() {
+    const city = document.getElementById('cityFilter').value;
+    const type = document.getElementById('typeFilter').value;
+    try {
+        let url = '/stations?';
+        if (city !== 'all') url += `city=${encodeURIComponent(city)}&`;
+        if (type !== 'all') url += `type=${encodeURIComponent(type)}`;
+        const data = await apiFetch(url);
+        document.getElementById('stationsGrid').innerHTML = renderStationCards(data);
+        showToast('Filter Applied', `Showing ${data.length} station(s)`, 'success');
+    } catch (err) { showToast('Error', err.message, 'error'); }
+}
+
+function sortByDistance() {
+    const grid = document.getElementById('stationsGrid');
+    if (!grid) return;
+    const sorted = [...stationsData].sort((a,b) => a.distance - b.distance);
+    grid.innerHTML = renderStationCards(sorted);
+    showToast('Sorted', 'Stations sorted by distance', 'success');
+}
+
+// ==================== BOOKINGS ====================
+async function showBookings() {
+    activeSection = 'bookings';
+    updateNavActive();
+    document.getElementById('contentArea').innerHTML = `<div class="flex items-center justify-center py-20"><div class="spinner"></div></div>`;
+    try {
+        const bookings = await apiFetch('/bookings');
+        const upcoming = bookings.filter(b => b.status === 'upcoming');
+        const past = bookings.filter(b => b.status !== 'upcoming');
+
+        document.getElementById('contentArea').innerHTML = `
+            <div class="fade-in-up">
+                <h2 class="text-2xl font-bold mb-6">My Bookings</h2>
+                <div class="mb-8">
+                    <h3 class="text-lg font-semibold mb-4">Upcoming Bookings <span class="bg-orange-100 text-orange-700 text-sm px-2 py-0.5 rounded-full">${upcoming.length}</span></h3>
+                    <div class="space-y-4">
+                        ${upcoming.length === 0 ? `<div class="bg-white rounded-xl p-8 text-center text-gray-400 border"><i class="fas fa-calendar-times text-3xl mb-3 block"></i><p>No upcoming bookings</p><button onclick="showStations()" class="mt-3 text-orange-600 hover:underline text-sm">Book a slot now →</button></div>` :
+                        upcoming.map(b=>`
+                            <div class="bg-white rounded-xl p-6 shadow-sm border-l-4 border-orange-500">
+                                <div class="flex flex-col md:flex-row justify-between gap-4">
+                                    <div>
+                                        <h4 class="font-semibold text-lg">${b.stationName}</h4>
+                                        <p class="text-gray-600 text-sm">Slot ${b.slotNumber} • ${b.type} • ${b.power || ''}</p>
+                                        <div class="flex flex-wrap gap-4 mt-2 text-sm text-gray-600">
+                                            <span><i class="far fa-calendar text-orange-400 mr-1"></i>${b.date}</span>
+                                            <span><i class="far fa-clock text-blue-400 mr-1"></i>${b.startTime} - ${b.endTime}</span>
+                                            <span><i class="fas fa-rupee-sign text-green-500 mr-1"></i>₹${b.amount}</span>
+                                        </div>
+                                    </div>
+                                    <div class="flex gap-2 flex-shrink-0">
+                                        <button onclick="cancelBooking('${b._id}')" class="px-4 py-2 border border-red-600 text-red-600 rounded-lg hover:bg-red-50 transition text-sm">Cancel</button>
+                                    </div>
+                                </div>
+                            </div>`).join('')}
+                    </div>
+                </div>
+                <div>
+                    <h3 class="text-lg font-semibold mb-4">Past Bookings <span class="bg-gray-100 text-gray-700 text-sm px-2 py-0.5 rounded-full">${past.length}</span></h3>
+                    <div class="space-y-4">
+                        ${past.length === 0 ? '<div class="bg-white rounded-xl p-6 text-center text-gray-400 border">No past bookings</div>' :
+                        past.map(b=>`
+                            <div class="bg-white rounded-xl p-5 shadow-sm border border-gray-200 opacity-80">
+                                <div class="flex flex-col md:flex-row justify-between gap-3">
+                                    <div>
+                                        <h4 class="font-semibold">${b.stationName}</h4>
+                                        <p class="text-gray-600 text-sm">Slot ${b.slotNumber} • ${b.type}</p>
+                                        <div class="flex flex-wrap gap-4 mt-1 text-sm text-gray-500">
+                                            <span><i class="far fa-calendar mr-1"></i>${b.date}</span>
+                                            <span><i class="far fa-clock mr-1"></i>${b.startTime}</span>
+                                            <span><i class="fas fa-rupee-sign mr-1"></i>₹${b.amount}</span>
+                                        </div>
+                                    </div>
+                                    <span class="self-start px-3 py-1 ${b.status==='cancelled'?'bg-red-100 text-red-700':'bg-green-100 text-green-700'} rounded-full text-sm">${b.status==='cancelled'?'Cancelled':'Completed'}</span>
+                                </div>
+                            </div>`).join('')}
+                    </div>
+                </div>
+            </div>`;
+    } catch (err) { showErrorState(err.message); }
+}
+
+async function cancelBooking(id) {
+    if (!confirm('Cancel this booking?')) return;
+    try {
+        await apiFetch(`/bookings/${id}/cancel`, { method: 'PUT' });
+        showToast('Cancelled', 'Your booking has been cancelled', 'success');
+        showBookings();
+    } catch (err) { showToast('Error', err.message, 'error'); }
+}
+
+// ==================== ANALYTICS ====================
+async function showAnalytics() {
+    activeSection = 'analytics';
+    updateNavActive();
+    document.getElementById('contentArea').innerHTML = `<div class="flex items-center justify-center py-20"><div class="spinner"></div></div>`;
+    try {
+        const analytics = await apiFetch('/analytics');
+        const weeklyData = getDynamicWeeklyData();
+        const hourlyData = getDynamicHourlyData();
+
+        document.getElementById('contentArea').innerHTML = `
+            <div class="fade-in-up">
+                <h2 class="text-2xl font-bold mb-6">Analytics Dashboard</h2>
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6 mb-8">
+                    <div class="dashboard-card"><p class="text-gray-500 text-xs md:text-sm">Total Sessions</p><h3 class="text-2xl md:text-3xl font-bold mt-1">${analytics.totalSessions}</h3><p class="text-green-500 text-xs mt-2">All time</p></div>
+                    <div class="dashboard-card"><p class="text-gray-500 text-xs md:text-sm">Total Spent</p><h3 class="text-2xl md:text-3xl font-bold mt-1">₹${analytics.totalSpent}</h3><p class="text-gray-500 text-xs mt-2">Across all bookings</p></div>
+                    <div class="dashboard-card"><p class="text-gray-500 text-xs md:text-sm">CO₂ Saved (kg)</p><h3 class="text-2xl md:text-3xl font-bold mt-1">${analytics.co2Saved}</h3><p class="text-green-500 text-xs mt-2">vs petrol equivalent</p></div>
+                    <div class="dashboard-card"><p class="text-gray-500 text-xs md:text-sm">Money Saved</p><h3 class="text-2xl md:text-3xl font-bold mt-1">₹${analytics.moneySaved}</h3><p class="text-green-500 text-xs mt-2">vs petrol</p></div>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+                    <div class="dashboard-card"><h3 class="font-semibold mb-4">Weekly Usage (sessions)</h3><canvas id="usageChart" height="200"></canvas></div>
+                    <div class="dashboard-card"><h3 class="font-semibold mb-4">Popular Charging Times</h3><canvas id="timeChart" height="200"></canvas></div>
+                </div>
+                <div class="dashboard-card"><h3 class="font-semibold mb-4">City-wise Charging Stats</h3>
+                    <div class="space-y-4">
+                        ${[['Mumbai',85],['Delhi NCR',72],['Bengaluru',68],['Pune',45],['Chennai',56]].map(([city,pct])=>`
+                        <div class="flex items-center gap-4">
+                            <div class="w-24 text-sm text-gray-600">${city}</div>
+                            <div class="flex-1"><div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div></div>
+                            <div class="w-12 text-right text-sm font-semibold">${pct}%</div>
+                        </div>`).join('')}
+                    </div>
+                </div>
+            </div>`;
+
+        setTimeout(() => initCharts(weeklyData, hourlyData), 100);
+    } catch (err) { showErrorState(err.message); }
+}
+
+function getDynamicWeeklyData() { return [12,19,15,17,24,32,28].map(v => Math.floor(v + Math.random()*4)); }
+function getDynamicHourlyData() { const t = new Date().getHours(); const pf = (t>=18&&t<=21)?1.3:1.0; return [25,45,38,52,48,22].map(v=>Math.floor(v*pf+Math.random()*5)); }
+
+function initCharts(weeklyData, hourlyData) {
+    const usageCtx = document.getElementById('usageChart')?.getContext('2d');
+    const timeCtx = document.getElementById('timeChart')?.getContext('2d');
+    if (usageCtx) {
+        if (usageChart) usageChart.destroy();
+        usageChart = new Chart(usageCtx, { type:'line', data:{ labels:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'], datasets:[{ label:'Charging Sessions', data:weeklyData, borderColor:'#f97316', backgroundColor:'rgba(249,115,22,0.1)', tension:0.4, fill:true }]}, options:{ responsive:true, maintainAspectRatio:false, plugins:{ legend:{ display:false }}}});
+    }
+    if (timeCtx) {
+        if (timeChart) timeChart.destroy();
+        timeChart = new Chart(timeCtx, { type:'bar', data:{ labels:['6-9am','9-12pm','12-3pm','3-6pm','6-9pm','9-12am'], datasets:[{ label:'Usage Frequency', data:hourlyData, backgroundColor:'#f97316', borderRadius:6 }]}, options:{ responsive:true, maintainAspectRatio:false, plugins:{ legend:{ display:false }}}});
+    }
+}
+
+// ==================== BOOKING MODAL ====================
+function openBookingModal(stationId, slotId, type, power) {
+    const station = stationsData.find(s => s._id === stationId);
+    const slot = station?.slots.find(s => s.id === slotId);
+    if (!station || !slot) return;
+    currentBookingSlot = { station, slot };
+
+    document.getElementById('bookingDetails').innerHTML = `
+        <div class="flex items-center gap-3">
+            <div class="bg-orange-100 p-3 rounded-lg flex-shrink-0"><i class="fas fa-bolt text-orange-600 text-xl"></i></div>
+            <div>
+                <h4 class="font-semibold">${station.name}</h4>
+                <p class="text-sm text-gray-500">Slot ${slot.number} - ${type} ${power}</p>
+                <p class="text-sm text-gray-500">${station.area}, ${station.city}</p>
+                <p class="text-sm font-medium text-orange-600 mt-1">₹${station.pricePerKwh}/kWh</p>
+            </div>
+        </div>`;
+
+    const startTime = new Date();
+    startTime.setHours(startTime.getHours() + 1);
+    document.getElementById('startTime').value = startTime.toISOString().slice(0,16);
+    calculatePrice();
+    document.getElementById('bookingModal').classList.add('show');
+}
+
+function calculatePrice() {
+    const dur = parseInt(document.getElementById('duration').value);
+    const total = 50 + dur + 20;
+    document.getElementById('durationPrice').innerHTML = `<span>Duration (${dur} min):</span><span>₹${dur}.00</span>`;
+    document.getElementById('totalPrice').innerText = `₹${total}.00`;
+}
+
+async function confirmBooking(e) {
+    e.preventDefault();
+    if (!currentBookingSlot) return;
+    const btn = document.getElementById('confirmBookingBtn');
+    btn.innerHTML = '<div class="spinner mx-auto" style="width:20px;height:20px;border-width:2px"></div>';
+    btn.disabled = true;
+    try {
+        await apiFetch('/bookings', {
+            method: 'POST',
+            body: JSON.stringify({
+                stationId: currentBookingSlot.station._id,
+                slotId: currentBookingSlot.slot.id,
+                startTime: document.getElementById('startTime').value,
+                duration: parseInt(document.getElementById('duration').value)
+            })
+        });
+        closeModal('bookingModal');
+        showToast('Booking Confirmed! 🎉', `Slot ${currentBookingSlot.slot.number} at ${currentBookingSlot.station.name} is booked`, 'success');
+        currentBookingSlot = null;
+        if (activeSection === 'stations') showStations();
+        else if (activeSection === 'bookings') showBookings();
+        else showDashboard();
+    } catch (err) {
+        showToast('Booking Failed', err.message, 'error');
+    } finally {
+        btn.innerHTML = 'Confirm Booking';
+        btn.disabled = false;
+    }
+}
+
+// ==================== UTILITIES ====================
+function updateNavActive() {
+    ['dashboard','stations','bookings','analytics'].forEach(s => {
+        const el = document.getElementById(`nav${s.charAt(0).toUpperCase()+s.slice(1)}`);
+        if (el) {
+            if (s === activeSection) { el.classList.add('text-orange-600','font-semibold','bg-orange-50'); el.classList.remove('text-gray-600'); }
+            else { el.classList.remove('text-orange-600','font-semibold','bg-orange-50'); el.classList.add('text-gray-600'); }
+        }
+    });
+}
+
+function closeModal(id) { document.getElementById(id).classList.remove('show'); }
+
+function showToast(title, message, type='success') {
+    const icons = { success: 'check-circle text-green-500', error: 'exclamation-circle text-red-500', info: 'info-circle text-blue-500' };
+    document.getElementById('toastIcon').innerHTML = `<i class="fas fa-${icons[type]||icons.success} text-xl"></i>`;
+    document.getElementById('toastTitle').innerText = title;
+    document.getElementById('toastMessage').innerText = message;
+    const toast = document.getElementById('toast');
+    toast.classList.add('show');
+    setTimeout(() => toast.classList.remove('show'), 3500);
+}
+
+function showErrorState(msg) {
+    document.getElementById('contentArea').innerHTML = `
+        <div class="text-center py-20">
+            <i class="fas fa-exclamation-triangle text-5xl text-red-400 mb-4 block"></i>
+            <h3 class="text-xl font-semibold text-gray-700 mb-2">Something went wrong</h3>
+            <p class="text-gray-500 mb-6">${msg}</p>
+            <button onclick="showDashboard()" class="bg-orange-600 text-white px-6 py-2 rounded-lg hover:bg-orange-700 transition">← Go to Dashboard</button>
+        </div>`;
+}
+
+function toggleMobileNav() { document.getElementById('mobileNav').classList.toggle('hidden'); }
+
+// Close modal on overlay click
+document.querySelectorAll('.modal-overlay').forEach(el => {
+    el.addEventListener('click', (e) => { if (e.target === el) el.classList.remove('show'); });
+});
+</script>
+</body>
+</html>
